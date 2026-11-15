@@ -1,0 +1,6 @@
+---
+- name: Configure cloud VMs
+  hosts: cloud
+  become: true
+  roles:
+    - common

@@ -1,0 +1,18 @@
+---
+- name: Prepare common OS settings for K3s nodes
+  hosts: k3s_cluster
+  become: true
+  roles:
+    - common
+
+- name: Configure K3s servers
+  hosts: k3s_servers
+  become: true
+  roles:
+    - k3s_server
+
+- name: Configure K3s agents
+  hosts: k3s_agents
+  become: true
+  roles:
+    - k3s_agent
