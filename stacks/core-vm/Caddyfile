@@ -1,0 +1,12 @@
+# Caddy Reverse Proxy Configuration (vm-core-prod)
+auth.{$PUBLIC_DOMAIN} {
+  reverse_proxy pocket-id:1411
+}
+
+vault.{$PUBLIC_DOMAIN} {
+  reverse_proxy vaultwarden:80
+}
+
+photos.{$PUBLIC_DOMAIN} {
+  reverse_proxy immich-server:2283
+}

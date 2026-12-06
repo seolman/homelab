@@ -1,0 +1,37 @@
+{
+  "mcpServers": {
+    "proxmox-readonly": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-proxmox"],
+      "env": {
+        "PROXMOX_HOSTS": "https://10.10.10.12:8006,https://10.10.10.13:8006,https://10.10.10.14:8006",
+        "PROXMOX_ROLE": "PVEAuditor",
+        "PROXMOX_TOKEN_REF": "openbao://secret/homelab/mcp/proxmox_readonly_token"
+      }
+    },
+    "victoriametrics-logs": {
+      "command": "npx",
+      "args": ["-y", "@victoriametrics/mcp-victoriametrics"],
+      "env": {
+        "VM_ENTRYPOINT": "http://10.10.10.30:8428",
+        "VLOGS_ENTRYPOINT": "http://10.10.10.30:9428"
+      }
+    },
+    "truenas-readonly": {
+      "command": "python3",
+      "args": ["/opt/agent-ops/mcp/truenas_readonly_mcp.py"],
+      "env": {
+        "TRUENAS_URL": "https://10.10.10.10",
+        "TRUENAS_API_KEY_REF": "openbao://secret/homelab/mcp/truenas_readonly_key"
+      }
+    },
+    "arcane-docker-readonly": {
+      "command": "python3",
+      "args": ["/opt/agent-ops/mcp/arcane_readonly_mcp.py"],
+      "env": {
+        "ARCANE_URL": "http://10.10.10.30:3552",
+        "ARCANE_API_KEY_REF": "openbao://secret/homelab/mcp/arcane_readonly_key"
+      }
+    }
+  }
+}

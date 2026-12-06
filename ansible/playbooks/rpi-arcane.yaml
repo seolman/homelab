@@ -1,0 +1,30 @@
+---
+# 라즈베리파이 노드에 Docker Engine 및 Arcane 관리 스택 부트스트랩
+- name: Bootstrap Raspberry Pi Docker & Arcane Host
+  hosts: rpi_arcane
+  become: true
+  tasks:
+    - name: Install prerequisite packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - git
+        state: present
+        update_cache: true
+
+    - name: Check if Docker is installed
+      ansible.builtin.command: which docker
+      register: docker_check
+      failed_when: false
+      changed_when: false
+
+    - name: Install Docker via official convenience script if missing
+      ansible.builtin.shell: curl -fsSL https://get.docker.com | sh
+      when: docker_check.rc != 0
+
+    - name: Create Arcane stacks directory
+      ansible.builtin.file:
+        path: /opt/arcane/stacks
+        state: directory
+        mode: "0755"

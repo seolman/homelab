@@ -1,0 +1,60 @@
+---
+# 1. N100 PBS 노드에 2노드 쿼럼 투표용 QDevice 데몬 설치
+# 2. pve-test 노드에 HA 페일오버 유입 시 온디맨드 게임 서버(VMID 250) 자동 메모리 양보 Hook 배치
+- name: Setup Corosync QDevice on N100 PBS
+  hosts: pbs_qdevice
+  become: true
+  tasks:
+    - name: Install corosync-qnetd for 2-node Proxmox quorum
+      ansible.builtin.apt:
+        name: corosync-qnetd
+        state: present
+        update_cache: true
+
+    - name: Enable and start corosync-qnetd
+      ansible.builtin.systemd:
+        name: corosync-qnetd
+        enabled: true
+        state: started
+
+- name: Configure Proxmox HA Memory Yield Hook & Laptop Lid Behavior
+  hosts: proxmox_ha
+  become: true
+  tasks:
+    - name: Prevent retired laptops from sleeping when lid is closed
+      ansible.builtin.lineinfile:
+        path: /etc/systemd/logind.conf
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^#?HandleLidSwitch=', line: 'HandleLidSwitch=ignore' }
+        - { regexp: '^#?HandleLidSwitchExternalPower=', line: 'HandleLidSwitchExternalPower=ignore' }
+      notify: Restart systemd-logind
+
+    - name: Create Proxmox snippets directory
+      ansible.builtin.file:
+        path: /var/lib/vz/snippets
+        state: directory
+        mode: "0755"
+
+    - name: Install HA pre-start hookscript to auto-stop vm-gameserver (250) on pve-test during failover
+      ansible.builtin.copy:
+        dest: /var/lib/vz/snippets/ha-yield-gameserver.sh
+        mode: "0755"
+        content: |
+          #!/usr/bin/env bash
+          # HA VM이 24GB 노트북(pve-test)에서 비상 기동(pre-start)할 때 온디맨드 게임 서버(250)가 켜져 있으면 안전 종료하여 12GB RAM 확보
+          VMID="$1"
+          PHASE="$2"
+          if [[ "$PHASE" == "pre-start" && "$(hostname)" == "pve-test" ]]; then
+            if qm status 250 2>/dev/null | grep -q "status: running"; then
+              logger -t ha-yield "Stopping non-HA vm-gameserver (250) to free RAM for incoming HA VM ${VMID}"
+              qm shutdown 250 --timeout 30 || qm stop 250
+            fi
+          fi
+
+  handlers:
+    - name: Restart systemd-logind
+      ansible.builtin.systemd:
+        name: systemd-logind
+        state: restarted

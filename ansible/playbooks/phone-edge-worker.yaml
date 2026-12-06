@@ -1,0 +1,41 @@
+---
+# 개조된 구형 스마트폰(postmarketOS / 커스텀 리눅스 커널)을 안전한 ARM64 Arcane 워커로 구성
+# 필수 안전 장치: 리튬 배터리 스웰링 방지를 위해 충전 상한을 50%로 하드락 고정
+- name: Configure Smartphone Linux Docker Worker (Arcane Edge)
+  hosts: phone_workers
+  become: true
+  vars:
+    battery_charge_limit: 50
+  tasks:
+    - name: Install Docker, OpenSSH, and zram-init on postmarketOS (Alpine)
+      community.general.apk:
+        name:
+          - docker
+          - docker-cli-compose
+          - zram-init
+        state: present
+      when: ansible_os_family == "Alpine"
+
+    - name: Install persistent 50% battery charge cap service (anti-swelling safety)
+      ansible.builtin.copy:
+        dest: /usr/local/bin/enforce-battery-cap.sh
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # 스마트폰 배터리 스웰링 방지: 커널 충전 임계치 노드를 탐색하여 50%로 강제 고정
+          for node in \
+            /sys/class/power_supply/battery/charge_control_end_threshold \
+            /sys/class/power_supply/bms/charge_control_end_threshold \
+            /sys/class/power_supply/qcom-battery/charge_control_end_threshold; do
+            if [ -w "$node" ]; then
+              echo "{{ battery_charge_limit }}" > "$node"
+            fi
+          done
+          # 화면 백라이트 완전 소등
+          for bl in /sys/class/backlight/*/brightness; do
+            [ -w "$bl" ] && echo 0 > "$bl"
+          done
+
+    - name: Run battery charge cap enforcement immediately
+      ansible.builtin.command: /usr/local/bin/enforce-battery-cap.sh
+      changed_when: false

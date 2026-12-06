@@ -1,0 +1,36 @@
+name: phone-stateless-edge
+
+# 개조 구형 스마트폰(postmarketOS / 커스텀 커널) Arcane 워커 전용 스택
+# 규칙: 로컬 DB나 영구 상태를 저장하지 않는 100% Stateless ARM64 워크로드만 배치
+
+services:
+  arcane-agent:
+    image: ghcr.io/ofkm/arcane-headless:latest
+    container_name: arcane-agent
+    restart: unless-stopped
+    ports:
+      - "3553:3553"
+    environment:
+      AGENT_TOKEN: "${ARCANE_AGENT_TOKEN}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng-edge
+    restart: unless-stopped
+    ports:
+      - "8888:8080"
+    environment:
+      SEARXNG_BASE_URL: "http://searx.homelab.internal/"
+    tmpfs:
+      - /var/cache/searxng:size=64M
+
+  gatus-probe:
+    image: twinproduction/gatus:latest
+    container_name: gatus-edge-probe
+    restart: unless-stopped
+    ports:
+      - "8085:8080"
+    volumes:
+      - ./gatus-edge.yaml:/config/config.yaml:ro

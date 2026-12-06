@@ -1,0 +1,11 @@
+endpoints:
+  - name: Internal DNS (RPi)
+    url: "http://10.10.10.30:5380"
+    interval: 1m
+    conditions:
+      - "[STATUS] < 500"
+  - name: Local Inference Gateway (pve-ai)
+    url: "http://10.10.30.100:4000/health/liveliness"
+    interval: 1m
+    conditions:
+      - "[STATUS] == 200"

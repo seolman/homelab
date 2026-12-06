@@ -1,0 +1,74 @@
+name: Homelab GitOps Validation & Deploy
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate Topology, RAM Budget, Tofu, Ansible & Compose
+    runs-on: [self-hosted, homelab, pve-ai]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify 24GB Laptop HA RAM Budget (<= 15360 MB) & YAML Syntax
+        run: |
+          PY_BIN="$(command -v /usr/bin/python3 || command -v python3)"
+          "$PY_BIN" - <<'PY'
+          import sys, yaml
+          with open("catalog/topology.yaml", "r", encoding="utf-8") as f:
+              topo = yaml.safe_load(f)
+          ha_ram = sum(
+              w["ram_mb"] for w in topo.get("proxmox_workloads", []) if w.get("ha") is True
+          )
+          print(f"Total HA VM RAM allocation: {ha_ram} MB (Max limit: 15360 MB)")
+          if ha_ram > 15360:
+              print("ERROR: HA VM RAM exceeds 15 GB budget for 24 GB laptops (pve-main / pve-test)!", file=sys.stderr)
+              sys.exit(1)
+          for g in topo.get("nodes", {}).get("edge_arm64", []):
+              if g.get("group") == "phone-workers" and g.get("battery_charge_limit_percent", 100) > 55:
+                  print("ERROR: Smartphone battery_charge_limit_percent must remain <= 55%!", file=sys.stderr)
+                  sys.exit(1)
+          PY
+
+      - name: Check OpenTofu formatting
+        run: tofu fmt -check -recursive tofu/
+
+      - name: Validate Docker Compose manifests
+        run: |
+          for f in \
+            bootstrap/infra-state/compose.yaml \
+            stacks/core-vm/compose.yaml \
+            stacks/media-vision/media-compose.yaml \
+            stacks/media-vision/frigate-compose.yaml \
+            stacks/ai-node/inference-compose.yaml \
+            stacks/ai-node/agent-compose.yaml \
+            stacks/arcane-rpi/compose.yaml \
+            stacks/arcane-phones/compose.yaml \
+            stacks/dokploy-oci/monitor-compose.yaml; do
+            dir="$(dirname "$f")"
+            env_arg=()
+            [[ -f "${dir}/.env.example" ]] && env_arg=(--env-file "${dir}/.env.example")
+            echo "Validating $f ..."
+            docker compose "${env_arg[@]}" -f "$f" config --quiet
+          done
+
+  deploy:
+    name: Apply Approved Changes via Local OpenBao & Garage State
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: [self-hosted, homelab, pve-ai]
+    concurrency:
+      group: homelab-prod-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ready for Local OpenBao Secret Injection & Stack Sync
+        run: |
+          echo "Validated commit ${{ github.sha }} on pve-ai Self-Hosted Runner."
+          echo "Connect BAO_TOKEN on runner to run automated tofu apply / arcane sync."

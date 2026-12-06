@@ -1,0 +1,6 @@
+model_list:
+  - model_name: homelab-coder
+    litellm_params:
+      model: openai/Qwen/Qwen2.5-Coder-32B-Instruct-AWQ
+      api_base: http://vllm-rocm:8000/v1
+      api_key: "local-vllm"

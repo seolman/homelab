@@ -1,5 +1,6 @@
-# Terraform / OpenTofu
+# OpenTofu / Terraform
 **/.terraform/*
+**/.tofu/*
 *.tfstate
 *.tfstate.*
 crash.log
@@ -14,6 +15,17 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+.tofurc
+
+# Environment & Local Secrets (NEVER commit plaintext secrets)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*unseal*
+*root-token*
+agent-ops/mcp-config.json
 
 # Ansible
 *.retry

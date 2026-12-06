@@ -1,0 +1,13 @@
+name: oci-external-watchdog
+
+# OCI Ampere (Dokploy 호스트)에 배포하는 홈랩 외부 생존 감시자(Dead-Man's-Switch)
+# 집 정전이나 ISP 장애로 홈랩 전체가 연락 두절될 때 외부에서 즉시 알림 발송
+
+services:
+  gatus-external:
+    image: twinproduction/gatus:latest
+    container_name: gatus-external
+    restart: unless-stopped
+    volumes:
+      - ./gatus-oci.yaml:/config/config.yaml:ro
+      - ./data:/data

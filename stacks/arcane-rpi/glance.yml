@@ -1,0 +1,20 @@
+pages:
+  - name: Homelab v4
+    columns:
+      - size: full
+        widgets:
+          - type: monitor
+            cache: 1m
+            title: Core Infrastructure
+            sites:
+              - title: Proxmox AI (pve-ai)
+                url: https://10.10.10.12:8006
+                allow-insecure: true
+              - title: Proxmox Test/Main
+                url: https://10.10.10.14:8006
+                allow-insecure: true
+              - title: PBS Backup (N100)
+                url: https://10.10.10.11:8007
+                allow-insecure: true
+              - title: Arcane Docker
+                url: http://10.10.10.30:3552

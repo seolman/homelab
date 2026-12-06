@@ -1,0 +1,35 @@
+# agent-ops/self-healing/policy.yaml
+# pve-ai 운영 에이전트가 사람 승인(PR) 없이 즉시 수행할 수 있는 조건부 자가 치유(Self-Healing) 화이트리스트 정책
+
+autonomy_mode: "conditional-self-healing"
+
+notification:
+  ntfy_endpoint: "http://10.10.10.30:8090/homelab-agent"
+  always_report: true
+
+# 절대 자동 재시작/변경이 금지된 핵심 보호 대상 (오직 사람 또는 승인된 PR로만 조작 가능)
+protected_targets:
+  vms:
+    - "vm-infra-state" # OpenBao & Garage S3
+    - "vm-haos"
+  hosts:
+    - "truenas"
+    - "n100-pbs"
+    - "ucg-fiber"
+    - "usw-xg-8"
+    - "pve-main"
+    - "pve-test"
+    - "pve-ai"
+
+# 사전 허용된 저위험 자동 조치 플레이북
+allowed_actions:
+  - id: "restart-unhealthy-container"
+    description: "헬스체크 연속 실패 또는 응답 불능 상태인 일반 애플리케이션 컨테이너 1회 재시작"
+    cooldown_minutes: 60
+    max_attempts_per_incident: 1
+    escalate_to_pr_if_unresolved: true
+
+  - id: "prune-temp-docker-cache"
+    description: "노드 디스크 사용량 85% 초과 시 미사용 임시 이미지/빌드 캐시 정리 (볼륨 제외)"
+    cooldown_minutes: 360
+    allow_volume_prune: false

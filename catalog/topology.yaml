@@ -1,0 +1,272 @@
+# catalog/topology.yaml
+# 홈랩 전체 하드웨어, VLAN, 고정 IP, VMID 및 메모리 예산을 정의하는 단일 진실 공급원(SSoT)입니다.
+# AI 에이전트는 신규 리소스 추가 전 반드시 이 파일에서 IP/포트/VMID 충돌 및 RAM 한도를 확인해야 합니다.
+
+meta:
+  version: "4.0"
+  domain_internal: "homelab.internal"
+  git_repo: "https://github.com/seolman/homelab"
+  state_backend:
+    type: "s3-garage-local"
+    endpoint: "http://10.10.10.20:3900"
+    region: "homelab-local"
+  secrets_backend:
+    type: "openbao-local"
+    endpoint: "http://10.10.10.20:8200"
+
+vlans:
+  mgmt:
+    id: 10
+    cidr: "10.10.10.0/24"
+    gateway: "10.10.10.1"
+    description: "Proxmox 호스트, TrueNAS 관리, N100 PBS, UniFi, RPi DNS/관제, 로컬 State/시크릿"
+  storage_10g:
+    id: 20
+    cidr: "10.10.20.0/24"
+    routed: false
+    mtu: 9000
+    description: "10GbE L2 전용 스토리지 망 (TrueNAS <-> pve-main / pve-ai / pve-test 비라우팅 직결)"
+  internal_apps:
+    id: 30
+    cidr: "10.10.30.0/24"
+    gateway: "10.10.30.1"
+    description: "내부 프로덕션 앱, AI 추론/에이전트 API, 개인용 Arcane 컨테이너"
+  public_dmz:
+    id: 40
+    cidr: "10.10.40.0/24"
+    gateway: "10.10.40.1"
+    description: "UniFi Fiber 공인 IP 직접 수용 DMZ (리버스 프록시, 미디어 스트리밍, 게임 서버 - 내부망 접근 차단)"
+  iot_edge:
+    id: 50
+    cidr: "10.10.50.0/24"
+    gateway: "10.10.50.1"
+    description: "스마트홈 센서, CCTV 카메라, Wi-Fi 구형 스마트폰 Arcane 엣지 워커"
+
+nodes:
+  network_core:
+    - hostname: "ucg-fiber"
+      status: "planned"
+      model: "UniFi Cloud Gateway Fiber"
+      ip_mgmt: "10.10.10.1"
+      role: "메인 라우터, 5Gbps IPS/IDS, Zone-Based Firewall, WireGuard/Tailscale 게이트웨이"
+    - hostname: "usw-xg-8"
+      status: "planned"
+      model: "UniFi USW-Pro-XG-8-PoE"
+      ip_mgmt: "10.10.10.2"
+      role: "10GbE 코어 스위치 및 라즈베리파이/AP PoE++ 전원 공급"
+
+  storage_backup:
+    - hostname: "truenas"
+      status: "planned"
+      ip_mgmt: "10.10.10.10"
+      ip_storage_10g: "10.10.20.10"
+      nic_speed: "10GbE"
+      pools:
+        ssd_fast:
+          layout: "2x SSD ZFS Mirror"
+          datasets:
+            - name: "ssd-fast/pve-ha-vm"
+              protocol: "NFSv4.2 (nconnect=4) / iSCSI"
+              purpose: "Proxmox 실시간 HA VM 가상 디스크 (RPO=0)"
+            - name: "ssd-fast/ai-models"
+              protocol: "NFSv4.2"
+              purpose: "pve-ai 대형 LLM 가중치(GGUF/safetensors) 공유 캐시"
+            - name: "ssd-fast/app-cache"
+              protocol: "NFSv4.2"
+              purpose: "Immich 썸네일/인코딩 캐시, Frigate 최근 클립"
+        hdd_tank:
+          layout: "2x HDD ZFS Mirror"
+          datasets:
+            - name: "hdd-tank/media"
+              protocol: "NFS/SMB"
+              purpose: "Jellyfin & Arr 스택 단일 데이터셋 (하드링크 지원)"
+            - name: "hdd-tank/photos-library"
+              protocol: "NFS"
+              purpose: "Immich 원본 사진/동영상 영구 보관"
+            - name: "hdd-tank/archives"
+              protocol: "NFS/SMB"
+              purpose: "ISO, 게임 서버 월드 아카이브, 콜드 백업"
+
+    - hostname: "n100-pbs"
+      status: "active"
+      specs: "Intel N100 / 8GB RAM / 1TB SATA SSD"
+      ip_mgmt: "10.10.10.11"
+      nic_speed: "1G/2.5G"
+      roles:
+        - "Proxmox Backup Server (중복제거 증분 백업)"
+        - "Corosync QDevice (pve-main <-> pve-test 2노드 쿼럼 심판)"
+        - "Layer-0 부트스트랩 암호화 금고 백업"
+
+  proxmox:
+    - hostname: "pve-ai"
+      status: "active"
+      cluster_mode: "standalone"
+      specs:
+        cpu: "Intel i5-13600KF (iGPU 없음 - 헤드리스 VFIO)"
+        ram_gb: 64 # 현재 32GB -> 64GB 증설 기준
+        gpu: "AMD Radeon AI PRO R9700 (32GB VRAM)"
+      ip_mgmt: "10.10.10.12"
+      ip_storage_10g: "10.10.20.12"
+      nic_speed: "10GbE"
+      allowed_workloads: ["ai-inference", "ai-agent", "gitops-runner"]
+
+    - hostname: "pve-main"
+      status: "planned-retired-laptop"
+      cluster_mode: "ha-cluster-primary"
+      specs:
+        cpu: "AMD Ryzen AI 9 HX 370 (12C/24T, Radeon 890M, 50 TOPS NPU)"
+        ram_gb: 24
+        ups: "built-in-battery"
+      ip_mgmt: "10.10.10.13"
+      ip_storage_10g: "10.10.20.13"
+      nic_speed: "10GbE"
+      ha_ram_budget_max_gb: 15.0
+
+    - hostname: "pve-test"
+      status: "active-temp-primary" # pve-main 합류 후 ha-cluster-secondary로 전환
+      cluster_mode: "ha-cluster-secondary"
+      specs:
+        cpu: "Intel Core i7-9750H (6C/12T)"
+        ram_gb: 24
+        gpu: "NVIDIA GTX 1660 Ti Mobile (6GB, Turing NVENC)"
+        ups: "built-in-battery"
+      ip_mgmt: "10.10.10.14"
+      ip_storage_10g: "10.10.20.14"
+      nic_speed: "1GbE"
+      ha_ram_budget_max_gb: 15.0
+
+  edge_arm64:
+    - group: "rpi-fleet"
+      status: "active"
+      orchestrator: "arcane-primary"
+      vlan: 10
+      ip_range: "10.10.10.30-10.10.10.39"
+      nic_speed: "1GbE (PoE)"
+      roles: ["내부 DNS", "VictoriaMetrics/Logs 관제", "ntfy", "개인용 경량 Docker 앱"]
+
+    - group: "phone-workers"
+      status: "active"
+      os: "postmarketOS / Custom Docker Kernel"
+      orchestrator: "arcane-agent"
+      vlan: 50
+      ip_range: "10.10.50.60-10.10.50.79"
+      battery_charge_limit_percent: 50
+      roles: ["Stateless 검색(SearXNG)", "에이전트 웹 크롤러", "분산 헬스체크 프로브"]
+
+  cloud_public:
+    - hostname: "oci-ampere"
+      status: "active"
+      specs: "OCI Ampere A1 (4 OCPU / 24GB RAM)"
+      orchestrator: "dokploy"
+      management_access: "tailscale-or-wireguard-only"
+      roles: ["외부 공개 경량 웹서비스 PaaS", "홈랩 외부 생존 감시(Gatus)"]
+
+proxmox_workloads:
+  # [HA 프로덕션 VM - 상시 RAM 합계: 14.5GB <= 15.0GB 예산 준수]
+  - vmid: 100
+    name: "vm-infra-state"
+    type: "vm"
+    ha: true
+    primary_node: "pve-main"
+    fallback_node: "pve-test"
+    vcpu: 2
+    ram_mb: 1536
+    vlan: 10
+    ip: "10.10.10.20"
+    start_order: 1
+    services: ["openbao (8200)", "garage-s3 (3900)"]
+
+  - vmid: 110
+    name: "vm-core-prod"
+    type: "vm"
+    ha: true
+    primary_node: "pve-main"
+    fallback_node: "pve-test"
+    vcpu: 6
+    ram_mb: 10240
+    vlan: 30
+    dmz_vlan: 40
+    ip: "10.10.30.10"
+    ip_dmz: "10.10.40.10"
+    start_order: 2
+    services: ["caddy", "pocket-id", "vaultwarden", "immich", "paperless-ngx"]
+
+  - vmid: 120
+    name: "vm-haos"
+    type: "vm"
+    ha: true
+    primary_node: "pve-main"
+    fallback_node: "pve-test"
+    vcpu: 2
+    ram_mb: 3072
+    vlan: 30
+    iot_vlan: 50
+    ip: "10.10.30.20"
+    start_order: 3
+    services: ["home-assistant-os"]
+
+  # [비HA LXC 및 온디맨드 VM]
+  - vmid: 210
+    name: "lxc-media"
+    type: "lxc"
+    ha: false
+    target_node: "pve-main" # Phase 1~2에서는 pve-test 구동
+    vcpu: 4
+    ram_mb: 3072
+    vlan: 30
+    dmz_vlan: 40
+    ip: "10.10.30.30"
+    gpu_share: true
+    services: ["jellyfin", "sonarr", "radarr", "prowlarr", "bazarr", "qbittorrent"]
+
+  - vmid: 220
+    name: "lxc-vision"
+    type: "lxc"
+    ha: false
+    target_node: "pve-test" # GTX 1660 Ti NVDEC/TensorRT 활용
+    vcpu: 4
+    ram_mb: 2048
+    vlan: 30
+    iot_vlan: 50
+    ip: "10.10.30.31"
+    gpu_share: true
+    services: ["frigate", "go2rtc"]
+
+  - vmid: 250
+    name: "vm-gameserver"
+    type: "vm"
+    ha: false
+    auto_yield_on_ha_failover: true
+    target_node: "pve-test"
+    vcpu: 6
+    ram_mb: 12288
+    vlan: 40
+    ip: "10.10.40.50"
+    services: ["pelican-wings", "minecraft", "palworld"]
+
+  # [pve-ai 독립 노드 전용 VM]
+  - vmid: 300
+    name: "vm-ai-inference"
+    type: "vm"
+    ha: false
+    target_node: "pve-ai"
+    vcpu: 10
+    ram_mb: 24576
+    pcie_passthrough: "amd-ai-pro-r9700-32gb"
+    vlan: 30
+    ip: "10.10.30.100"
+    start_order: 1
+    services: ["vllm-rocm (8000)", "litellm (4000)", "infinity-embed (7997)", "faster-whisper (10300)", "kokoro-tts (8880)"]
+
+  - vmid: 310
+    name: "vm-ai-agent"
+    type: "vm"
+    ha: false
+    target_node: "pve-ai"
+    vcpu: 8
+    ram_mb: 32768
+    vlan: 30
+    mgmt_vlan: 10
+    ip: "10.10.30.101"
+    start_order: 2
+    services: ["ops-agent", "mcp-gateway", "github-actions-runner", "qdrant (6333)"]

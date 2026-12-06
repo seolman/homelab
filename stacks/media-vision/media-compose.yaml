@@ -1,0 +1,73 @@
+name: media-arr
+
+# lxc-media (VMID 210, 비HA LXC - TrueNAS hdd-tank/media 단일 마운트로 하드링크 지원)
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    devices:
+      - /dev/dri:/dev/dri
+    volumes:
+      - ./data/jellyfin/config:/config
+      - ./data/jellyfin/cache:/cache
+      - /mnt/truenas/media:/data/media:ro
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Asia/Seoul
+    ports:
+      - "9696:9696"
+    volumes:
+      - ./data/prowlarr:/config
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Asia/Seoul
+    ports:
+      - "8989:8989"
+    volumes:
+      - ./data/sonarr:/config
+      - /mnt/truenas/media:/data
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Asia/Seoul
+    ports:
+      - "7878:7878"
+    volumes:
+      - ./data/radarr:/config
+      - /mnt/truenas/media:/data
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Asia/Seoul
+      WEBUI_PORT: 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data/qbittorrent:/config
+      - /mnt/truenas/media/torrents:/data/torrents

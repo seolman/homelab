@@ -1,23 +1,40 @@
----
 all:
+  vars:
+    ansible_user: root
+    domain_internal: homelab.internal
   children:
-    proxmox:
+    proxmox_ai:
       hosts:
-        # pve3:
-        #   ansible_host: 192.168.8.101
+        pve-ai:
+          ansible_host: 10.10.10.12
 
-    k3s_cluster:
-      children:
-        k3s_servers:
-          hosts:
-            # k3s-master-1:
-            #   ansible_host: 192.168.8.21
-        k3s_agents:
-          hosts:
-            # k3s-worker-1:
-            #   ansible_host: 192.168.8.31
-
-    cloud:
+    proxmox_ha:
       hosts:
-        # oci-vm-1:
-        #   ansible_host: 0.0.0.0
+        pve-main:
+          ansible_host: 10.10.10.13
+        pve-test:
+          ansible_host: 10.10.10.14
+
+    pbs_qdevice:
+      hosts:
+        n100-pbs:
+          ansible_host: 10.10.10.11
+
+    rpi_arcane:
+      hosts:
+        rpi-01:
+          ansible_host: 10.10.10.30
+          ansible_user: admin
+
+    phone_workers:
+      hosts:
+        phone-01:
+          ansible_host: 10.10.50.60
+          ansible_user: user
+
+    cloud_oci:
+      hosts:
+        oci-ampere:
+          # Tailscale / WireGuard 관리망 IP 사용 (공인 SSH 포트 미개방)
+          ansible_host: 100.64.0.90
+          ansible_user: ubuntu

@@ -1,0 +1,30 @@
+name: ai-agent-ops
+
+# vm-ai-agent (VMID 310 on pve-ai - 추론 VM과 분리되어 재시작해도 32GB VRAM 모델 유지)
+
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+
+  github-runner:
+    image: myoung34/github-runner:latest
+    container_name: github-runner
+    restart: unless-stopped
+    environment:
+      REPO_URL: "https://github.com/seolman/homelab"
+      RUNNER_NAME: "pve-ai-homelab-runner"
+      RUNNER_SCOPE: "repo"
+      LABELS: "self-hosted,homelab,pve-ai"
+      ACCESS_TOKEN: "${GH_RUNNER_ACCESS_TOKEN}"
+      RUNNER_WORKDIR: "/tmp/github-runner"
+      # 로컬 OpenBao 및 Garage S3 엔드포인트 (홈랩 내부망 전용 접근)
+      VAULT_ADDR: "http://10.10.10.20:8200"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data/runner:/tmp/github-runner

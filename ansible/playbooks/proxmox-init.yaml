@@ -1,6 +1,0 @@
----
-- name: Initialize Proxmox VE hosts
-  hosts: proxmox
-  become: true
-  roles:
-    - common

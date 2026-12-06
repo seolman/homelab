@@ -1,0 +1,39 @@
+---
+# i5-13600KF (내장 GPU 없음) + Radeon AI PRO R9700 (32GB) 전용 헤드리스 VFIO 패스스루 설정
+- name: Configure Headless VFIO PCIe Passthrough on pve-ai
+  hosts: proxmox_ai
+  become: true
+  tasks:
+    - name: Configure GRUB kernel cmdline for Intel IOMMU and headless EFI framebuffer release
+      ansible.builtin.lineinfile:
+        path: /etc/default/grub
+        regexp: '^GRUB_CMDLINE_LINUX_DEFAULT='
+        line: 'GRUB_CMDLINE_LINUX_DEFAULT="quiet intel_iommu=on iommu=pt video=efifb:off nofb nomodeset"'
+      register: grub_cfg
+
+    - name: Update GRUB if changed
+      ansible.builtin.command: update-grub
+      when: grub_cfg.changed
+
+    - name: Ensure VFIO kernel modules load at boot
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/vfio.conf
+        mode: "0644"
+        content: |
+          vfio
+          vfio_iommu_type1
+          vfio_pci
+
+    - name: Blacklist amdgpu/radeon on Proxmox host so R9700 stays cleanly bound to vfio-pci
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/pve-ai-r9700-blacklist.conf
+        mode: "0644"
+        content: |
+          blacklist radeon
+          blacklist amdgpu
+          options vfio-pci disable_vga=1
+      register: modprobe_cfg
+
+    - name: Rebuild initramfs if VFIO modprobe changed
+      ansible.builtin.command: update-initramfs -u -k all
+      when: modprobe_cfg.changed

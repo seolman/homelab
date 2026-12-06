@@ -1,0 +1,62 @@
+name: ai-inference
+
+# vm-ai-inference (VMID 300 on pve-ai - AMD Radeon AI PRO R9700 32GB VRAM ROCm)
+# 모델 가중치는 TrueNAS 10GbE NFS(/mnt/truenas/ai-models)에서 직접 마운트하여 고속 로딩
+
+services:
+  vllm-rocm:
+    image: rocm/vllm:latest
+    container_name: vllm-rocm
+    restart: unless-stopped
+    ipc: host
+    group_add:
+      - video
+      - render
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    environment:
+      HF_HOME: /models/huggingface
+    command: >
+      --model ${PRIMARY_LLM_MODEL:-Qwen/Qwen2.5-Coder-32B-Instruct-AWQ}
+      --gpu-memory-utilization 0.88
+      --max-model-len 32768
+      --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - /mnt/truenas/ai-models:/models
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: litellm
+    restart: unless-stopped
+    depends_on:
+      - vllm-rocm
+    environment:
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY}"
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./litellm-config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+
+  infinity-embeddings:
+    image: michaelf34/infinity:latest
+    container_name: infinity-embeddings
+    restart: unless-stopped
+    ports:
+      - "7997:7997"
+    command: v2 --model-id BAAI/bge-m3 --port 7997
+    volumes:
+      - /mnt/truenas/ai-models/infinity:/app/.cache
+
+  wyoming-whisper:
+    image: rhasspy/wyoming-whisper:latest
+    container_name: wyoming-whisper
+    restart: unless-stopped
+    ports:
+      - "10300:10300"
+    command: --model medium-int8 --language ko
+    volumes:
+      - ./data/whisper:/data

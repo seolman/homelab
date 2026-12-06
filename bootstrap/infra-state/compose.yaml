@@ -1,0 +1,37 @@
+name: infra-state
+
+services:
+  openbao:
+    image: quay.io/openbao/openbao:2.1
+    container_name: openbao
+    restart: unless-stopped
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - "8200:8200"
+    environment:
+      BAO_LOCAL_CONFIG: |
+        ui = true
+        storage "file" {
+          path = "/openbao/file"
+        }
+        listener "tcp" {
+          address     = "0.0.0.0:8200"
+          tls_disable = 1
+        }
+        api_addr = "http://10.10.10.20:8200"
+    volumes:
+      - ./data/openbao:/openbao/file
+
+  garage:
+    image: dxflrs/garage:v1.0.1
+    container_name: garage-s3
+    restart: unless-stopped
+    ports:
+      - "3900:3900"
+      - "3901:3901"
+      - "3903:3903"
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - ./data/garage-meta:/var/lib/garage/meta
+      - ./data/garage-data:/var/lib/garage/data

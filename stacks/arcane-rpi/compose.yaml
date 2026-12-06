@@ -1,0 +1,84 @@
+name: rpi-core
+
+# 라즈베리파이 Arcane 메인 스택
+# Proxmox 및 TrueNAS 전체 점검 시에도 살아남는 내부 DNS + 초경량 통합 관제 + 개인용 경량 앱
+
+services:
+  arcane:
+    image: ghcr.io/ofkm/arcane:latest
+    container_name: arcane
+    restart: unless-stopped
+    ports:
+      - "3552:3552"
+    environment:
+      PUID: 1000
+      PGID: 1000
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/arcane/data:/app/data
+      - /opt/arcane/stacks:/app/data/projects
+
+  technitium-dns:
+    image: technitium/dns-server:latest
+    container_name: technitium-dns
+    restart: unless-stopped
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "5380:5380"
+    environment:
+      DNS_SERVER_DOMAIN: "dns.homelab.internal"
+    volumes:
+      - ./data/dns:/etc/dns
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:stable
+    container_name: victoriametrics
+    restart: unless-stopped
+    ports:
+      - "8428:8428"
+    command:
+      - "--storageDataPath=/storage"
+      - "--retentionPeriod=90d"
+    volumes:
+      - ./data/victoriametrics:/storage
+
+  victorialogs:
+    image: victoriametrics/victoria-logs:latest
+    container_name: victorialogs
+    restart: unless-stopped
+    ports:
+      - "9428:9428"
+    command:
+      - "--storageDataPath=/vlogs"
+      - "--retentionPeriod=30d"
+    volumes:
+      - ./data/victorialogs:/vlogs
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data/grafana:/var/lib/grafana
+
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: ntfy
+    restart: unless-stopped
+    command: serve
+    ports:
+      - "8090:80"
+    volumes:
+      - ./data/ntfy:/var/cache/ntfy
+
+  glance:
+    image: glanceapp/glance:latest
+    container_name: glance
+    restart: unless-stopped
+    ports:
+      - "8088:8080"
+    volumes:
+      - ./glance.yml:/app/config/glance.yml:ro
