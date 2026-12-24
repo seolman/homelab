@@ -1,3 +1,0 @@
-ve_endpoint  = "https://192.168.8.101:8006/"
-ve_api_token = "user@pve!token-id=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-ve_insecure  = true
