@@ -1,11 +1,11 @@
 services:
   adguardhome:
-    image: adguard/adguardhome:latest
+    image: adguard/adguardhome:v1.0.3
     container_name: adguardhome
     restart: unless-stopped
     network_mode: host
     environment:
-      TZ: ${TZ:-Asia/Seoul}
+      TZ: Asia/Seoul
     volumes:
       - ./work:/opt/adguardhome/work
       - ./conf:/opt/adguardhome/conf
