@@ -28,3 +28,11 @@ Thumbs.db
 .vscode/
 *.swp
 *~
+
+# Docker / Secrets / Runtime Data
+.env
+.env.*
+!.env.example
+**/adguardhome/work/
+**/adguardhome/conf/
+
